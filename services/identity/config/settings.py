@@ -42,4 +42,4 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
 }
 
-JWT_SECRET = os.environ.get("JWT_SECRET", "lab-shared-secret")
+JWT_SECRET = os.environ.get("JWT_SECRET", "lab-shared-secret-key-for-hs256-signing")

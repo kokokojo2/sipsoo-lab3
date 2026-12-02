@@ -6,7 +6,7 @@ x-service: &service
     DB_HOST: postgres
     DB_USER: postgres
     DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-    JWT_SECRET: ${JWT_SECRET:-lab-shared-secret}
+    JWT_SECRET: ${JWT_SECRET:-lab-shared-secret-key-for-hs256-signing}
   healthcheck: &service-health
     test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
     interval: 5s
@@ -41,6 +41,16 @@ services:
       timeout: 10s
       retries: 20
       start_period: 15s
+
+  identity:
+    <<: *service
+    build: ./services/identity
+    environment:
+      <<: *service-env
+      DB_NAME: identity
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   postgres_data:
