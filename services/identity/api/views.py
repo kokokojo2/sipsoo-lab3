@@ -1,0 +1,43 @@
+import time
+
+import jwt
+from django.conf import settings
+from django.contrib.auth import authenticate
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from api.serializers import LoginSerializer
+
+TOKEN_TTL_SECONDS = 3600
+
+
+class LoginView(APIView):
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = authenticate(
+            username=serializer.validated_data["username"],
+            password=serializer.validated_data["password"],
+        )
+        if user is None:
+            return Response({"detail": "Invalid credentials"}, status=401)
+
+        issued_at = int(time.time())
+        token = jwt.encode(
+            {
+                "sub": str(user.id),
+                "username": user.username,
+                "iat": issued_at,
+                "exp": issued_at + TOKEN_TTL_SECONDS,
+            },
+            settings.JWT_SECRET,
+            algorithm="HS256",
+        )
+        return Response(
+            {
+                "access_token": token,
+                "token_type": "Bearer",
+                "expires_in": TOKEN_TTL_SECONDS,
+                "user_id": user.id,
+            }
+        )
