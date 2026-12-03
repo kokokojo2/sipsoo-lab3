@@ -52,5 +52,15 @@ services:
       postgres:
         condition: service_healthy
 
+  question_bank:
+    <<: *service
+    build: ./services/question_bank
+    environment:
+      <<: *service-env
+      DB_NAME: question_bank
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
