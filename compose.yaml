@@ -72,5 +72,15 @@ services:
       postgres:
         condition: service_healthy
 
+  ai_assistant:
+    <<: *service
+    build: ./services/ai_assistant
+    environment:
+      <<: *service-env
+      DB_NAME: ai_assistant
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
