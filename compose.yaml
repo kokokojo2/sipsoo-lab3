@@ -62,5 +62,15 @@ services:
       postgres:
         condition: service_healthy
 
+  billing:
+    <<: *service
+    build: ./services/billing
+    environment:
+      <<: *service-env
+      DB_NAME: billing
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
