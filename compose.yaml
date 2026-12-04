@@ -82,5 +82,24 @@ services:
       postgres:
         condition: service_healthy
 
+  learning:
+    <<: *service
+    build: ./services/learning
+    environment:
+      <<: *service-env
+      DB_NAME: learning
+      BILLING_URL: http://billing:8000
+      QUESTION_BANK_URL: http://question_bank:8000
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      billing:
+        condition: service_healthy
+      question_bank:
+        condition: service_healthy
+
 volumes:
   postgres_data:

@@ -1,0 +1,105 @@
+from collections import defaultdict
+
+import pika
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from api import clients, domain, events
+from api.models import AnswerLog, LearningSession
+from api.serializers import CompleteSessionSerializer, StartSessionSerializer
+
+
+def load_categories(user_id, question_ids):
+    history = defaultdict(list)
+    logs = AnswerLog.objects.filter(user_id=user_id, question_id__in=question_ids).order_by("id")
+    for log in logs:
+        history[log.question_id].append(log.is_correct)
+    return {question_id: domain.categorize(history[question_id]) for question_id in question_ids}
+
+
+class StartSessionView(APIView):
+    def post(self, request):
+        serializer = StartSessionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        topic_id = serializer.validated_data["topic_id"]
+        count = serializer.validated_data["count"]
+        user_id = request.user.id
+        authorization = request.headers["Authorization"]
+
+        try:
+            if not clients.has_premium_access(user_id, authorization):
+                return Response({"detail": "Premium subscription required"}, status=403)
+            topic_questions = clients.fetch_topic_questions(topic_id, authorization)
+        except clients.UpstreamError as exc:
+            return Response({"detail": "Upstream service unavailable", "reason": str(exc)}, status=503)
+
+        if not topic_questions:
+            return Response({"detail": "Topic has no questions"}, status=404)
+
+        by_id = {question["id"]: question for question in topic_questions}
+        categories = load_categories(user_id, list(by_id))
+        chosen_ids = domain.pick_questions(categories, count)
+
+        session = LearningSession.objects.create(
+            user_id=user_id, topic_id=topic_id, question_ids=chosen_ids
+        )
+        return Response(
+            {
+                "session_id": session.id,
+                "topic_id": topic_id,
+                "questions": [
+                    {**by_id[question_id], "category": categories[question_id]}
+                    for question_id in chosen_ids
+                ],
+            },
+            status=201,
+        )
+
+
+class CompleteSessionView(APIView):
+    def post(self, request, session_id):
+        serializer = CompleteSessionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        answers = serializer.validated_data["answers"]
+
+        session = get_object_or_404(LearningSession, id=session_id, user_id=request.user.id)
+        if session.status == LearningSession.COMPLETED:
+            return Response({"detail": "Session already completed"}, status=409)
+        if any(answer["question_id"] not in session.question_ids for answer in answers):
+            return Response({"detail": "Answer for a question outside the session"}, status=400)
+
+        total = len(answers)
+        correct = sum(1 for answer in answers if answer["is_correct"])
+
+        try:
+            with transaction.atomic():
+                AnswerLog.objects.bulk_create(
+                    [
+                        AnswerLog(
+                            session=session,
+                            user_id=session.user_id,
+                            question_id=answer["question_id"],
+                            is_correct=answer["is_correct"],
+                        )
+                        for answer in answers
+                    ]
+                )
+                session.status = LearningSession.COMPLETED
+                session.completed_at = timezone.now()
+                session.save(update_fields=["status", "completed_at"])
+                events.publish_session_completed(
+                    {
+                        "user_id": session.user_id,
+                        "session_id": session.id,
+                        "topic_id": session.topic_id,
+                        "total": total,
+                        "correct": correct,
+                    }
+                )
+        except pika.exceptions.AMQPError as exc:
+            return Response({"detail": "Event broker unavailable", "reason": str(exc)}, status=503)
+
+        return Response({"session_id": session.id, "total": total, "correct": correct})
