@@ -101,5 +101,34 @@ services:
       question_bank:
         condition: service_healthy
 
+  statistics:
+    <<: *service
+    build: ./services/statistics
+    environment:
+      <<: *service-env
+      DB_NAME: statistics
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  statistics_worker:
+    <<: *service
+    build: ./services/statistics
+    command: python manage.py runconsumer
+    healthcheck:
+      disable: true
+    environment:
+      <<: *service-env
+      DB_NAME: statistics
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      statistics:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
 volumes:
   postgres_data:
