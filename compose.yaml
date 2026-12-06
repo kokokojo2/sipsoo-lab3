@@ -4,9 +4,12 @@ x-service: &service
   restart: unless-stopped
   environment: &service-env
     DB_HOST: ${POSTGRES_HOST:?set POSTGRES_HOST in .env}
+    DB_PORT: ${POSTGRES_PORT:?set POSTGRES_PORT in .env}
     DB_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
     DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env}
+    DEBUG: ${DJANGO_DEBUG:?set DJANGO_DEBUG in .env}
   healthcheck:
     test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
     interval: 5s
