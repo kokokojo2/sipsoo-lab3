@@ -1,10 +1,11 @@
 import json
+import os
 import subprocess
 import time
 import urllib.error
 import urllib.request
 
-GATEWAY = "http://127.0.0.1:8080"
+GATEWAY = os.environ.get("GATEWAY_URL", "http://127.0.0.1:8080")
 
 
 def call(method, path, body=None, token=None):

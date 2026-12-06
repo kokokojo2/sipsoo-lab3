@@ -3,11 +3,11 @@ name: soa-lab3
 x-service: &service
   restart: unless-stopped
   environment: &service-env
-    DB_HOST: postgres
-    DB_USER: postgres
-    DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-    JWT_SECRET: ${JWT_SECRET:-lab-shared-secret-key-for-hs256-signing}
-  healthcheck: &service-health
+    DB_HOST: ${POSTGRES_HOST:?set POSTGRES_HOST in .env}
+    DB_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+    DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+  healthcheck:
     test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
     interval: 5s
     timeout: 3s
@@ -16,25 +16,28 @@ x-service: &service
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: ${POSTGRES_IMAGE:?set POSTGRES_IMAGE in .env}
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
       interval: 5s
       timeout: 3s
       retries: 20
 
   rabbitmq:
-    image: rabbitmq:3.13-management-alpine
+    image: ${RABBITMQ_IMAGE:?set RABBITMQ_IMAGE in .env}
     restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
     ports:
-      - "127.0.0.1:15672:15672"
+      - "${RABBITMQ_UI_BIND:?}:${RABBITMQ_UI_PORT:?}:15672"
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -88,9 +91,9 @@ services:
     environment:
       <<: *service-env
       DB_NAME: learning
-      BILLING_URL: http://billing:8000
-      QUESTION_BANK_URL: http://question_bank:8000
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      BILLING_URL: ${BILLING_URL:?set BILLING_URL in .env}
+      QUESTION_BANK_URL: ${QUESTION_BANK_URL:?set QUESTION_BANK_URL in .env}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?}:${RABBITMQ_PASSWORD:?}@${RABBITMQ_HOST:?}:${RABBITMQ_PORT:?}/
     depends_on:
       postgres:
         condition: service_healthy
@@ -107,7 +110,7 @@ services:
     environment:
       <<: *service-env
       DB_NAME: statistics
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?}:${RABBITMQ_PASSWORD:?}@${RABBITMQ_HOST:?}:${RABBITMQ_PORT:?}/
     depends_on:
       postgres:
         condition: service_healthy
@@ -123,7 +126,7 @@ services:
     environment:
       <<: *service-env
       DB_NAME: statistics
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?}:${RABBITMQ_PASSWORD:?}@${RABBITMQ_HOST:?}:${RABBITMQ_PORT:?}/
     depends_on:
       statistics:
         condition: service_healthy
@@ -131,10 +134,10 @@ services:
         condition: service_healthy
 
   gateway:
-    image: nginx:1.27-alpine
+    image: ${NGINX_IMAGE:?set NGINX_IMAGE in .env}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:80"
+      - "${GATEWAY_BIND:?}:${GATEWAY_PORT:?}:80"
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
