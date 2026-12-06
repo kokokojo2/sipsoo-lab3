@@ -1,0 +1,437 @@
+openapi: 3.0.3
+info:
+  title: Driving Rules Trainer API
+  version: 1.0.0
+  description: Public API of the platform exposed through the nginx gateway.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Local docker compose stack
+tags:
+  - name: Identity
+  - name: Question Bank
+  - name: Learning
+  - name: Statistics
+  - name: Billing
+  - name: AI Assistant
+security:
+  - bearerAuth: []
+paths:
+  /identity/login:
+    post:
+      tags: [Identity]
+      summary: Authenticate and obtain a JWT access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              username: alice
+              password: alice-pass-1
+      responses:
+        '200':
+          description: Token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /question-bank/topics:
+    get:
+      tags: [Question Bank]
+      summary: List topics
+      responses:
+        '200':
+          description: Topics
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Topic'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /question-bank/questions:
+    get:
+      tags: [Question Bank]
+      summary: List questions with their answers
+      parameters:
+        - name: topic_id
+          in: query
+          schema:
+            type: integer
+        - name: ids
+          in: query
+          description: Comma separated question ids
+          schema:
+            type: string
+            example: 1,5
+        - name: random
+          in: query
+          description: Any non-empty value shuffles the result
+          schema:
+            type: string
+            example: '1'
+        - name: count
+          in: query
+          description: Maximum number of questions to return
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Questions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Question'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /learning/sessions/start:
+    post:
+      tags: [Learning]
+      summary: Start a learning session
+      description: |
+        Orchestrates Billing (access check) and Question Bank (questions),
+        then selects questions using the answer history of the user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartSessionRequest'
+            example:
+              topic_id: 1
+              count: 4
+      responses:
+        '201':
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Premium subscription required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Topic has no questions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Billing or Question Bank is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /learning/sessions/{session_id}/complete:
+    post:
+      tags: [Learning]
+      summary: Complete a learning session
+      description: Stores answers and publishes the session.completed event to the broker.
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteSessionRequest'
+            example:
+              answers:
+                - question_id: 1
+                  is_correct: true
+                - question_id: 2
+                  is_correct: false
+      responses:
+        '200':
+          description: Session completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompleteSessionResponse'
+        '400':
+          description: Invalid body or answer for a question outside the session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Session already completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Event broker is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /statistics/stats/{user_id}:
+    get:
+      tags: [Statistics]
+      summary: Get aggregated statistics of a user
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      responses:
+        '200':
+          description: Statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserStats'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /billing/subscriptions/{user_id}:
+    get:
+      tags: [Billing]
+      summary: Get the subscription of a user
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      responses:
+        '200':
+          description: Subscription
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /ai/explanations:
+    post:
+      tags: [AI Assistant]
+      summary: Get an explanation for a question
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExplanationRequest'
+            example:
+              question_id: 1
+      responses:
+        '200':
+          description: Explanation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Explanation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ValidationError:
+      description: Request body failed validation
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: true
+  schemas:
+    Error:
+      type: object
+      properties:
+        detail:
+          type: string
+        reason:
+          type: string
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+    LoginResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          example: Bearer
+        expires_in:
+          type: integer
+          example: 3600
+        user_id:
+          type: integer
+    Topic:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        questions_count:
+          type: integer
+    Answer:
+      type: object
+      properties:
+        id:
+          type: integer
+        text:
+          type: string
+        is_correct:
+          type: boolean
+    Question:
+      type: object
+      properties:
+        id:
+          type: integer
+        topic_id:
+          type: integer
+        text:
+          type: string
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Answer'
+    SessionQuestion:
+      allOf:
+        - $ref: '#/components/schemas/Question'
+        - type: object
+          properties:
+            category:
+              type: string
+              enum: [new, weak, learning, learned]
+    StartSessionRequest:
+      type: object
+      required: [topic_id]
+      properties:
+        topic_id:
+          type: integer
+        count:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 5
+    Session:
+      type: object
+      properties:
+        session_id:
+          type: integer
+        topic_id:
+          type: integer
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionQuestion'
+    SubmittedAnswer:
+      type: object
+      required: [question_id, is_correct]
+      properties:
+        question_id:
+          type: integer
+        is_correct:
+          type: boolean
+    CompleteSessionRequest:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/SubmittedAnswer'
+    CompleteSessionResponse:
+      type: object
+      properties:
+        session_id:
+          type: integer
+        total:
+          type: integer
+        correct:
+          type: integer
+    UserStats:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        sessions_completed:
+          type: integer
+        total_answers:
+          type: integer
+        correct_answers:
+          type: integer
+        incorrect_answers:
+          type: integer
+    Subscription:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        plan:
+          type: string
+          enum: [free, premium]
+        premium_access:
+          type: boolean
+    ExplanationRequest:
+      type: object
+      required: [question_id]
+      properties:
+        question_id:
+          type: integer
+    Explanation:
+      type: object
+      properties:
+        question_id:
+          type: integer
+        explanation:
+          type: string
