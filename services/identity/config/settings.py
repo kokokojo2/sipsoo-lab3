@@ -43,3 +43,5 @@ REST_FRAMEWORK = {
 }
 
 JWT_SECRET = os.environ["JWT_SECRET"]
+RABBITMQ_URL = os.environ["RABBITMQ_URL"]
+EVENTS_EXCHANGE = "identity.events"

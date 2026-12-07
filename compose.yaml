@@ -54,8 +54,11 @@ services:
     environment:
       <<: *service-env
       DB_NAME: identity
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?}:${RABBITMQ_PASSWORD:?}@${RABBITMQ_HOST:?}:${RABBITMQ_PORT:?}/
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   question_bank:
