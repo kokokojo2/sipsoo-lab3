@@ -47,3 +47,5 @@ QUESTION_BANK_URL = os.environ["QUESTION_BANK_URL"]
 RABBITMQ_URL = os.environ["RABBITMQ_URL"]
 EVENTS_EXCHANGE = "learning.events"
 UPSTREAM_TIMEOUT_SECONDS = 3
+BILLING_EXCHANGE = "billing.events"
+SUBSCRIPTION_QUEUE = "learning.subscription_changed"

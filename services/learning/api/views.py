@@ -7,7 +7,7 @@ from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api import clients, domain, events
+from api import access, clients, domain, events
 from api.models import AnswerLog, LearningSession
 from api.serializers import CompleteSessionSerializer, StartSessionSerializer
 
@@ -30,7 +30,7 @@ class StartSessionView(APIView):
         authorization = request.headers["Authorization"]
 
         try:
-            if not clients.has_premium_access(user_id, authorization):
+            if not access.has_premium_access(user_id, authorization):
                 return Response({"detail": "Premium subscription required"}, status=403)
             topic_questions = clients.fetch_topic_questions(topic_id, authorization)
         except clients.UpstreamError as exc:

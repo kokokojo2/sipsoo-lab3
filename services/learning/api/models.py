@@ -23,3 +23,8 @@ class AnswerLog(models.Model):
 
     class Meta:
         ordering = ["id"]
+class SubscriptionCopy(models.Model):
+    user_id = models.BigIntegerField(unique=True)
+    plan = models.CharField(max_length=20)
+    premium_access = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
