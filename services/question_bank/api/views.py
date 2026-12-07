@@ -32,3 +32,8 @@ class QuestionListView(APIView):
             queryset = queryset[: int(count)]
 
         return Response(QuestionSerializer(queryset, many=True).data)
+class ExplanationListView(APIView):
+    def get(self, request):
+        ids = [int(i) for i in request.query_params.get("ids", "").split(",") if i]
+        questions = Question.objects.filter(id__in=ids)
+        return Response([{"question_id": q.id, "explanation": q.explanation} for q in questions])

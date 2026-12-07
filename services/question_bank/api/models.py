@@ -14,6 +14,7 @@ class Topic(models.Model):
 class Question(models.Model):
     topic = models.ForeignKey(Topic, on_delete=models.CASCADE, related_name="questions")
     text = models.TextField()
+    explanation = models.TextField(blank=True)
 
     class Meta:
         ordering = ["id"]
