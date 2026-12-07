@@ -77,8 +77,11 @@ services:
     environment:
       <<: *service-env
       DB_NAME: billing
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?}:${RABBITMQ_PASSWORD:?}@${RABBITMQ_HOST:?}:${RABBITMQ_PORT:?}/
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   ai_assistant:
@@ -153,6 +156,22 @@ services:
       - statistics
       - billing
       - ai_assistant
+
+  billing_worker:
+    <<: *service
+    build: ./services/billing
+    command: python manage.py runconsumer
+    healthcheck:
+      disable: true
+    environment:
+      <<: *service-env
+      DB_NAME: billing
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?}:${RABBITMQ_PASSWORD:?}@${RABBITMQ_HOST:?}:${RABBITMQ_PORT:?}/
+    depends_on:
+      billing:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
 
 volumes:
   postgres_data:
