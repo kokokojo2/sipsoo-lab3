@@ -45,3 +45,5 @@ JWT_SECRET = os.environ["JWT_SECRET"]
 RABBITMQ_URL = os.environ["RABBITMQ_URL"]
 EVENTS_EXCHANGE = "learning.events"
 STATISTICS_QUEUE = "statistics.session_completed"
+IDENTITY_EXCHANGE = "identity.events"
+USER_REGISTERED_QUEUE = "statistics.user_registered"

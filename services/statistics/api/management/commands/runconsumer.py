@@ -5,13 +5,18 @@ import pika
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from api.services import apply_session_completed
+from api import handlers
 
-ROUTING_KEY = "session.completed"
+
+def bindings():
+    return [
+        (settings.STATISTICS_QUEUE, settings.EVENTS_EXCHANGE, "session.completed", handlers.handle_session_completed),
+        (settings.USER_REGISTERED_QUEUE, settings.IDENTITY_EXCHANGE, "user.registered", handlers.handle_user_registered),
+    ]
 
 
 class Command(BaseCommand):
-    help = "Consume session.completed events and update user statistics"
+    help = "Consume learning and identity events and update user statistics"
 
     def handle(self, *args, **options):
         while True:
@@ -24,21 +29,19 @@ class Command(BaseCommand):
     def consume(self):
         connection = pika.BlockingConnection(pika.URLParameters(settings.RABBITMQ_URL))
         channel = connection.channel()
-        channel.exchange_declare(exchange=settings.EVENTS_EXCHANGE, exchange_type="topic", durable=True)
-        channel.queue_declare(queue=settings.STATISTICS_QUEUE, durable=True)
-        channel.queue_bind(
-            queue=settings.STATISTICS_QUEUE,
-            exchange=settings.EVENTS_EXCHANGE,
-            routing_key=ROUTING_KEY,
-        )
         channel.basic_qos(prefetch_count=10)
-        channel.basic_consume(queue=settings.STATISTICS_QUEUE, on_message_callback=self.on_message)
+        for queue, exchange, routing_key, handler in bindings():
+            channel.exchange_declare(exchange=exchange, exchange_type="topic", durable=True)
+            channel.queue_declare(queue=queue, durable=True)
+            channel.queue_bind(queue=queue, exchange=exchange, routing_key=routing_key)
+            channel.basic_consume(queue=queue, on_message_callback=self.callback(handler))
         self.stdout.write("consumer started")
         channel.start_consuming()
 
-    def on_message(self, channel, method, properties, body):
-        event = json.loads(body)
-        applied = apply_session_completed(event)
-        outcome = "applied" if applied else "duplicate"
-        self.stdout.write(f"session {event['session_id']} {outcome}")
-        channel.basic_ack(delivery_tag=method.delivery_tag)
+    def callback(self, handler):
+        def on_message(channel, method, properties, body):
+            outcome = handler(json.loads(body))
+            self.stdout.write(f"{method.routing_key}: {outcome}")
+            channel.basic_ack(delivery_tag=method.delivery_tag)
+
+        return on_message
