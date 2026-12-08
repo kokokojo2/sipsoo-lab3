@@ -187,6 +187,10 @@ services:
       <<: *service-env
       DB_NAME: learning
       RABBITMQ_URL: amqp://${RABBITMQ_USER:?}:${RABBITMQ_PASSWORD:?}@${RABBITMQ_HOST:?}:${RABBITMQ_PORT:?}/
+      BILLING_URL: ${BILLING_URL:?set BILLING_URL in .env}
+      QUESTION_BANK_URL: ${QUESTION_BANK_URL:?set QUESTION_BANK_URL in .env}
+      AI_URL: ${AI_URL:?set AI_URL in .env}
+      STATISTICS_URL: ${STATISTICS_URL:?set STATISTICS_URL in .env}
     depends_on:
       learning:
         condition: service_healthy
