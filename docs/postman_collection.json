@@ -190,6 +190,41 @@
               }
             }
           ]
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/identity/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "identity",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"dave\",\n  \"password\": \"dave-pass-4\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -241,6 +276,25 @@
                   "key": "random",
                   "value": "1"
                 }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Static explanations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/question-bank/questions/explanations?ids=1,2,3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "question-bank",
+                "questions",
+                "explanations?ids=1,2,3"
               ]
             }
           },
@@ -345,6 +399,44 @@
               }
             }
           ]
+        },
+        {
+          "name": "Session explanations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/learning/sessions/{{session_id}}/explanations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "learning",
+                "sessions",
+                "{{session_id}}",
+                "explanations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/learning/dashboard",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "learning",
+                "dashboard"
+              ]
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -389,6 +481,26 @@
                 "billing",
                 "subscriptions",
                 "{{user_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upgrade to premium",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/subscriptions/{{user_id}}/upgrade",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "billing",
+                "subscriptions",
+                "{{user_id}}",
+                "upgrade"
               ]
             }
           },

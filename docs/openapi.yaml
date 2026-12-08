@@ -4,21 +4,22 @@ info:
   version: 1.0.0
   description: Public API of the platform exposed through the nginx gateway.
 servers:
-  - url: http://127.0.0.1:8080
-    description: Local docker compose stack
+- url: http://127.0.0.1:8080
+  description: Local docker compose stack
 tags:
-  - name: Identity
-  - name: Question Bank
-  - name: Learning
-  - name: Statistics
-  - name: Billing
-  - name: AI Assistant
+- name: Identity
+- name: Question Bank
+- name: Learning
+- name: Statistics
+- name: Billing
+- name: AI Assistant
 security:
-  - bearerAuth: []
+- bearerAuth: []
 paths:
   /identity/login:
     post:
-      tags: [Identity]
+      tags:
+      - Identity
       summary: Authenticate and obtain a JWT access token
       security: []
       requestBody:
@@ -47,7 +48,8 @@ paths:
                 $ref: '#/components/schemas/Error'
   /question-bank/topics:
     get:
-      tags: [Question Bank]
+      tags:
+      - Question Bank
       summary: List topics
       responses:
         '200':
@@ -62,31 +64,32 @@ paths:
           $ref: '#/components/responses/Unauthorized'
   /question-bank/questions:
     get:
-      tags: [Question Bank]
+      tags:
+      - Question Bank
       summary: List questions with their answers
       parameters:
-        - name: topic_id
-          in: query
-          schema:
-            type: integer
-        - name: ids
-          in: query
-          description: Comma separated question ids
-          schema:
-            type: string
-            example: 1,5
-        - name: random
-          in: query
-          description: Any non-empty value shuffles the result
-          schema:
-            type: string
-            example: '1'
-        - name: count
-          in: query
-          description: Maximum number of questions to return
-          schema:
-            type: integer
-            minimum: 1
+      - name: topic_id
+        in: query
+        schema:
+          type: integer
+      - name: ids
+        in: query
+        description: Comma separated question ids
+        schema:
+          type: string
+          example: 1,5
+      - name: random
+        in: query
+        description: Any non-empty value shuffles the result
+        schema:
+          type: string
+          example: '1'
+      - name: count
+        in: query
+        description: Maximum number of questions to return
+        schema:
+          type: integer
+          minimum: 1
       responses:
         '200':
           description: Questions
@@ -100,11 +103,14 @@ paths:
           $ref: '#/components/responses/Unauthorized'
   /learning/sessions/start:
     post:
-      tags: [Learning]
+      tags:
+      - Learning
       summary: Start a learning session
-      description: |
-        Orchestrates Billing (access check) and Question Bank (questions),
+      description: 'Orchestrates Billing (access check) and Question Bank (questions),
+
         then selects questions using the answer history of the user.
+
+        '
       requestBody:
         required: true
         content:
@@ -145,16 +151,17 @@ paths:
                 $ref: '#/components/schemas/Error'
   /learning/sessions/{session_id}/complete:
     post:
-      tags: [Learning]
+      tags:
+      - Learning
       summary: Complete a learning session
       description: Stores answers and publishes the session.completed event to the broker.
       parameters:
-        - name: session_id
-          in: path
-          required: true
-          schema:
-            type: integer
-          example: 1
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 1
       requestBody:
         required: true
         content:
@@ -163,10 +170,10 @@ paths:
               $ref: '#/components/schemas/CompleteSessionRequest'
             example:
               answers:
-                - question_id: 1
-                  is_correct: true
-                - question_id: 2
-                  is_correct: false
+              - question_id: 1
+                is_correct: true
+              - question_id: 2
+                is_correct: false
       responses:
         '200':
           description: Session completed
@@ -202,15 +209,16 @@ paths:
                 $ref: '#/components/schemas/Error'
   /statistics/stats/{user_id}:
     get:
-      tags: [Statistics]
+      tags:
+      - Statistics
       summary: Get aggregated statistics of a user
       parameters:
-        - name: user_id
-          in: path
-          required: true
-          schema:
-            type: integer
-          example: 1
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 1
       responses:
         '200':
           description: Statistics
@@ -222,15 +230,16 @@ paths:
           $ref: '#/components/responses/Unauthorized'
   /billing/subscriptions/{user_id}:
     get:
-      tags: [Billing]
+      tags:
+      - Billing
       summary: Get the subscription of a user
       parameters:
-        - name: user_id
-          in: path
-          required: true
-          schema:
-            type: integer
-          example: 1
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 1
       responses:
         '200':
           description: Subscription
@@ -240,9 +249,16 @@ paths:
                 $ref: '#/components/schemas/Subscription'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Subscription not found
+          content: &id001
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /ai/explanations:
     post:
-      tags: [AI Assistant]
+      tags:
+      - AI Assistant
       summary: Get an explanation for a question
       requestBody:
         required: true
@@ -263,6 +279,136 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Request limit exceeded
+          content: *id001
+  /identity/register:
+    post:
+      tags:
+      - Identity
+      summary: Register a user and publish user.registered
+      security: []
+      description: 'Fan-out: Billing creates a free subscription and Statistics creates empty counters from the event.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              username: dave
+              password: dave-pass-4
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Username already taken
+          content: *id001
+        '503':
+          description: Event broker is unavailable
+          content: *id001
+  /billing/subscriptions/{user_id}/upgrade:
+    post:
+      tags:
+      - Billing
+      summary: Upgrade the subscription to premium (payment is mocked)
+      description: Publishes subscription.changed, which Learning stores as a local copy of the plan.
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 1
+      responses:
+        '200':
+          description: Subscription after the upgrade
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+        '401': &id002
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Cannot change another user's subscription
+          content: *id001
+        '503':
+          description: Event broker is unavailable
+          content: *id001
+  /question-bank/questions/explanations:
+    get:
+      tags:
+      - Question Bank
+      summary: Static explanations by question ids
+      parameters:
+      - name: ids
+        in: query
+        required: true
+        schema:
+          type: string
+          example: 1,2
+      responses:
+        '200':
+          description: Explanations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaticExplanation'
+        '401': *id002
+  /learning/sessions/{session_id}/explanations:
+    get:
+      tags:
+      - Learning
+      summary: Explain wrong answers of a completed session
+      description: Asks the AI Assistant per wrong answer. When it is unavailable or its limit is exhausted, the remaining
+        explanations come from the static texts of Question Bank and the response is marked degraded.
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 1
+      responses:
+        '200':
+          description: Explanations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionExplanations'
+        '401': *id002
+        '404':
+          description: Session not found
+          content: *id001
+        '409':
+          description: Session is not completed
+          content: *id001
+        '503':
+          description: Question Bank is unavailable
+          content: *id001
+  /learning/dashboard:
+    get:
+      tags:
+      - Learning
+      summary: Aggregated dashboard of the user
+      description: 'API composition: statistics, plan, topics and recent sessions. A failed source is listed in unavailable
+        and returned as null.'
+      responses:
+        '200':
+          description: Dashboard
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        '401': *id002
 components:
   securitySchemes:
     bearerAuth:
@@ -293,7 +439,9 @@ components:
           type: string
     LoginRequest:
       type: object
-      required: [username, password]
+      required:
+      - username
+      - password
       properties:
         username:
           type: string
@@ -345,15 +493,20 @@ components:
             $ref: '#/components/schemas/Answer'
     SessionQuestion:
       allOf:
-        - $ref: '#/components/schemas/Question'
-        - type: object
-          properties:
-            category:
-              type: string
-              enum: [new, weak, learning, learned]
+      - $ref: '#/components/schemas/Question'
+      - type: object
+        properties:
+          category:
+            type: string
+            enum:
+            - new
+            - weak
+            - learning
+            - learned
     StartSessionRequest:
       type: object
-      required: [topic_id]
+      required:
+      - topic_id
       properties:
         topic_id:
           type: integer
@@ -375,7 +528,9 @@ components:
             $ref: '#/components/schemas/SessionQuestion'
     SubmittedAnswer:
       type: object
-      required: [question_id, is_correct]
+      required:
+      - question_id
+      - is_correct
       properties:
         question_id:
           type: integer
@@ -383,7 +538,8 @@ components:
           type: boolean
     CompleteSessionRequest:
       type: object
-      required: [answers]
+      required:
+      - answers
       properties:
         answers:
           type: array
@@ -419,12 +575,15 @@ components:
           type: integer
         plan:
           type: string
-          enum: [free, premium]
+          enum:
+          - free
+          - premium
         premium_access:
           type: boolean
     ExplanationRequest:
       type: object
-      required: [question_id]
+      required:
+      - question_id
       properties:
         question_id:
           type: integer
@@ -435,3 +594,87 @@ components:
           type: integer
         explanation:
           type: string
+    RegisterRequest:
+      type: object
+      required:
+      - username
+      - password
+      properties:
+        username:
+          type: string
+          maxLength: 150
+        password:
+          type: string
+          minLength: 6
+    RegisterResponse:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        username:
+          type: string
+    StaticExplanation:
+      type: object
+      properties:
+        question_id:
+          type: integer
+        explanation:
+          type: string
+    SessionExplanations:
+      type: object
+      properties:
+        session_id:
+          type: integer
+        degraded:
+          type: boolean
+        explanations:
+          type: array
+          items:
+            type: object
+            properties:
+              question_id:
+                type: integer
+              text:
+                type: string
+              source:
+                type: string
+                enum:
+                - ai
+                - static
+    Dashboard:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        statistics:
+          allOf:
+          - $ref: '#/components/schemas/UserStats'
+          nullable: true
+        subscription:
+          type: object
+          nullable: true
+          properties:
+            plan:
+              type: string
+            premium_access:
+              type: boolean
+        topics:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/Topic'
+        recent_sessions:
+          type: array
+          items:
+            type: object
+            properties:
+              session_id:
+                type: integer
+              topic_id:
+                type: integer
+              status:
+                type: string
+        unavailable:
+          type: array
+          items:
+            type: string
