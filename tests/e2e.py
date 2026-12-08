@@ -1,7 +1,10 @@
+import time
+
 from common import answers_for, call, check, login, wait_for
 
 print("== login through gateway")
 token, user_id = login("alice", "alice-pass-1")
+alice_id = user_id
 check("login returns a token", bool(token), f"user_id={user_id}")
 
 status, _ = call("POST", "/identity/login", {"username": "alice", "password": "wrong"})
@@ -51,4 +54,54 @@ check("history changes categories", "weak" in categories.values() or "learning" 
 print("== ai assistant through gateway")
 status, explanation = call("POST", "/ai/explanations", {"question_id": 1}, token)
 check("explanation returned", status == 200 and explanation["explanation"], explanation["explanation"])
+print("== fan-out: registration reaches billing and statistics")
+username = f"user{int(time.time())}"
+status, created = call("POST", "/identity/register", {"username": username, "password": "secret-pass"})
+check("user registered", status == 201, str(created))
+status, _ = call("POST", "/identity/register", {"username": username, "password": "secret-pass"})
+check("duplicate username is rejected", status == 409)
+new_token, new_id = login(username, "secret-pass")
+
+def free_plan():
+    code, body = call("GET", f"/billing/subscriptions/{new_id}", token=new_token)
+    return body if code == 200 else None
+
+plan = wait_for(free_plan, timeout=20)
+check("billing created a free subscription from the event", plan is not None and plan["plan"] == "free", str(plan))
+
+def empty_stats():
+    code, body = call("GET", f"/statistics/stats/{new_id}", token=new_token)
+    return body if code == 200 else None
+
+check("statistics created empty counters from the event", wait_for(empty_stats, timeout=20) is not None)
+
+print("== state transfer: upgrade propagates to learning")
+status, _ = call("POST", "/learning/sessions/start", {"topic_id": 1}, new_token)
+check("free user is denied", status == 403)
+status, upgraded = call("POST", f"/billing/subscriptions/{new_id}/upgrade", token=new_token)
+check("upgrade accepted", status == 200 and upgraded["premium_access"], str(upgraded))
+status, _ = call("POST", f"/billing/subscriptions/{alice_id}/upgrade", token=new_token)
+check("cannot upgrade another user", status == 403)
+
+started = wait_for(lambda: call("POST", "/learning/sessions/start", {"topic_id": 1}, new_token)[0] == 201, timeout=20)
+check("learning sees the new plan from the event", bool(started))
+
+print("== degradation: ai limit falls back to static explanations")
+status, quiz = call("POST", "/learning/sessions/start", {"topic_id": 2, "count": 4}, token)
+check("session started", status == 201)
+status, _ = call("GET", f"/learning/sessions/{quiz['session_id']}/explanations", token=token)
+check("explanations are unavailable before completion", status == 409)
+wrong = [{"question_id": q["id"], "is_correct": False} for q in quiz["questions"]]
+call("POST", f"/learning/sessions/{quiz['session_id']}/complete", {"answers": wrong}, token)
+status, explained = call("GET", f"/learning/sessions/{quiz['session_id']}/explanations", token=token)
+sources = [item["source"] for item in explained["explanations"]]
+check("explanations returned", status == 200 and len(sources) == 4, str(sources))
+check("limit exhausted: some texts come from the static bank", explained["degraded"] and "static" in sources and "ai" in sources, str(sources))
+check("every explanation has text", all(item["text"] for item in explained["explanations"]))
+
+print("== api composition: dashboard")
+status, dashboard = call("GET", "/learning/dashboard", token=token)
+check("dashboard aggregates all sources", status == 200 and dashboard["unavailable"] == []
+      and dashboard["statistics"] and dashboard["subscription"] and dashboard["topics"], str(dashboard["unavailable"]))
+check("dashboard lists recent sessions", len(dashboard["recent_sessions"]) >= 2)
 print("E2E OK")
