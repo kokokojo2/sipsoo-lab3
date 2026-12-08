@@ -49,3 +49,4 @@ EVENTS_EXCHANGE = "learning.events"
 UPSTREAM_TIMEOUT_SECONDS = 3
 BILLING_EXCHANGE = "billing.events"
 SUBSCRIPTION_QUEUE = "learning.subscription_changed"
+AI_URL = os.environ["AI_URL"]

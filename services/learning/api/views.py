@@ -103,3 +103,43 @@ class CompleteSessionView(APIView):
             return Response({"detail": "Event broker unavailable", "reason": str(exc)}, status=503)
 
         return Response({"session_id": session.id, "total": total, "correct": correct})
+class SessionExplanationsView(APIView):
+    def get(self, request, session_id):
+        session = get_object_or_404(LearningSession, id=session_id, user_id=request.user.id)
+        if session.status != LearningSession.COMPLETED:
+            return Response({"detail": "Session is not completed"}, status=409)
+
+        authorization = request.headers["Authorization"]
+        wrong_ids = list(
+            session.answers.filter(is_correct=False).values_list("question_id", flat=True)
+        )
+
+        found = {}
+        ai_available = True
+        for question_id in wrong_ids:
+            if not ai_available:
+                break
+            try:
+                found[question_id] = {
+                    "text": clients.fetch_ai_explanation(question_id, authorization),
+                    "source": "ai",
+                }
+            except clients.UpstreamError:
+                ai_available = False
+
+        missing = [question_id for question_id in wrong_ids if question_id not in found]
+        if missing:
+            try:
+                static = clients.fetch_static_explanations(missing, authorization)
+            except clients.UpstreamError as exc:
+                return Response({"detail": "Upstream service unavailable", "reason": str(exc)}, status=503)
+            for question_id in missing:
+                found[question_id] = {"text": static.get(question_id, ""), "source": "static"}
+
+        return Response(
+            {
+                "session_id": session.id,
+                "degraded": bool(missing),
+                "explanations": [{"question_id": qid, **found[qid]} for qid in wrong_ids],
+            }
+        )
