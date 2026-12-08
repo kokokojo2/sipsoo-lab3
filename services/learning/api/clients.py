@@ -68,3 +68,9 @@ def fetch_static_explanations(question_ids, authorization):
         params={"ids": ",".join(str(i) for i in question_ids)},
     )
     return {item["question_id"]: item["explanation"] for item in data}
+def fetch_statistics(user_id, authorization):
+    return _get(f"{settings.STATISTICS_URL}/stats/{user_id}", authorization)
+
+
+def fetch_topics(authorization):
+    return _get(f"{settings.QUESTION_BANK_URL}/topics", authorization)

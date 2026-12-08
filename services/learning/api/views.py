@@ -143,3 +143,41 @@ class SessionExplanationsView(APIView):
                 "explanations": [{"question_id": qid, **found[qid]} for qid in wrong_ids],
             }
         )
+def collect_optional(fetch, *args):
+    try:
+        return fetch(*args), True
+    except clients.UpstreamError:
+        return None, False
+
+
+class DashboardView(APIView):
+    def get(self, request):
+        user_id = request.user.id
+        authorization = request.headers["Authorization"]
+
+        statistics, statistics_ok = collect_optional(clients.fetch_statistics, user_id, authorization)
+        subscription, subscription_ok = collect_optional(access.load_plan, user_id, authorization)
+        topics, topics_ok = collect_optional(clients.fetch_topics, authorization)
+
+        sessions = LearningSession.objects.filter(user_id=user_id)
+        return Response(
+            {
+                "user_id": user_id,
+                "statistics": statistics,
+                "subscription": subscription,
+                "topics": topics,
+                "recent_sessions": [
+                    {"session_id": s.id, "topic_id": s.topic_id, "status": s.status}
+                    for s in sessions.order_by("-id")[:5]
+                ],
+                "unavailable": [
+                    name
+                    for name, ok in (
+                        ("statistics", statistics_ok),
+                        ("subscription", subscription_ok),
+                        ("topics", topics_ok),
+                    )
+                    if not ok
+                ],
+            }
+        )
