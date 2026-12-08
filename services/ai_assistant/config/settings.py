@@ -41,3 +41,5 @@ REST_FRAMEWORK = {
 }
 
 JWT_SECRET = os.environ["JWT_SECRET"]
+AI_RATE_LIMIT = int(os.environ["AI_RATE_LIMIT"])
+AI_RATE_WINDOW_SECONDS = int(os.environ["AI_RATE_WINDOW_SECONDS"])

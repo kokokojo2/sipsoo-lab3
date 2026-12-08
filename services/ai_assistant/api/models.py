@@ -7,3 +7,6 @@ class Explanation(models.Model):
 
     def __str__(self):
         return str(self.question_id)
+class RequestLog(models.Model):
+    user_id = models.BigIntegerField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)

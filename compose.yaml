@@ -90,6 +90,8 @@ services:
     environment:
       <<: *service-env
       DB_NAME: ai_assistant
+      AI_RATE_LIMIT: ${AI_RATE_LIMIT:?set AI_RATE_LIMIT in .env}
+      AI_RATE_WINDOW_SECONDS: ${AI_RATE_WINDOW_SECONDS:?set AI_RATE_WINDOW_SECONDS in .env}
     depends_on:
       postgres:
         condition: service_healthy
