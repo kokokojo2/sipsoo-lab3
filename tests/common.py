@@ -21,6 +21,21 @@ def call(method, path, body=None, token=None):
         return error.code, json.loads(error.read() or b"{}")
 
 
+def call_traced(method, path, body=None, token=None, request_id=None):
+    data = json.dumps(body).encode() if body is not None else None
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    if request_id:
+        headers["X-Request-ID"] = request_id
+    request = urllib.request.Request(GATEWAY + path, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return response.status, json.loads(response.read()), response.headers
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read() or b"{}"), error.headers
+
+
 def login(username, password):
     status, body = call("POST", "/identity/login", {"username": username, "password": password})
     assert status == 200, (status, body)

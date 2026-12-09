@@ -1,6 +1,6 @@
 import time
 
-from common import answers_for, call, check, login, wait_for
+from common import answers_for, call, call_traced, check, compose, login, wait_for
 
 print("== login through gateway")
 token, user_id = login("alice", "alice-pass-1")
@@ -104,4 +104,27 @@ status, dashboard = call("GET", "/learning/dashboard", token=token)
 check("dashboard aggregates all sources", status == 200 and dashboard["unavailable"] == []
       and dashboard["statistics"] and dashboard["subscription"] and dashboard["topics"], str(dashboard["unavailable"]))
 check("dashboard lists recent sessions", len(dashboard["recent_sessions"]) >= 2)
+print("== tracing: one request id across services and events")
+trace = f"trace-{int(time.time())}"
+status, body, headers = call_traced("GET", "/question-bank/topics", token=token, request_id=trace)
+check("request id is echoed back", status == 200 and headers["X-Request-ID"] == trace)
+status, body, headers = call_traced("GET", "/question-bank/topics", token=token)
+check("gateway generates an id when none is sent", status == 200 and len(headers["X-Request-ID"]) >= 16, headers["X-Request-ID"])
+
+status, session_body, _ = call_traced("POST", "/learning/sessions/start", {"topic_id": 3, "count": 2}, token, request_id=trace)
+check("traced session started", status == 201)
+
+def seen_in(services, marker):
+    return all(
+        any(marker in line for line in compose("logs", "--no-color", service).splitlines())
+        for service in services
+    )
+
+check("id is logged by gateway, learning and question bank", bool(wait_for(lambda: seen_in(["gateway", "learning", "question_bank"], trace), timeout=15)))
+
+chain = f"chain-{int(time.time())}"
+status, _, _ = call_traced("POST", "/identity/register", {"username": f"trace{int(time.time())}", "password": "secret-pass"}, request_id=chain)
+check("traced registration", status == 201)
+workers = ("identity", "billing_worker", "statistics_worker", "learning_worker")
+check("id follows the event to billing, statistics and learning workers", bool(wait_for(lambda: seen_in(workers, chain), timeout=25)))
 print("E2E OK")
