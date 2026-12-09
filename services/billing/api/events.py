@@ -3,6 +3,8 @@ import json
 import pika
 from django.conf import settings
 
+from api import request_id
+
 
 def publish(routing_key, payload):
     connection = pika.BlockingConnection(pika.URLParameters(settings.RABBITMQ_URL))
@@ -13,7 +15,11 @@ def publish(routing_key, payload):
             exchange=settings.EVENTS_EXCHANGE,
             routing_key=routing_key,
             body=json.dumps(payload),
-            properties=pika.BasicProperties(content_type="application/json", delivery_mode=2),
+            properties=pika.BasicProperties(
+                content_type="application/json",
+                delivery_mode=2,
+                headers={"request_id": request_id.current.get()},
+            ),
         )
     finally:
         connection.close()

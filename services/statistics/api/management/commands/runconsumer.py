@@ -1,11 +1,14 @@
 import json
+import logging
 import time
 
 import pika
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from api import handlers
+from api import handlers, request_id
+
+logger = logging.getLogger("consumer")
 
 
 def bindings():
@@ -40,8 +43,13 @@ class Command(BaseCommand):
 
     def callback(self, handler):
         def on_message(channel, method, properties, body):
-            outcome = handler(json.loads(body))
-            self.stdout.write(f"{method.routing_key}: {outcome}")
+            headers = properties.headers or {}
+            token = request_id.current.set(headers.get("request_id", "-"))
+            try:
+                outcome = handler(json.loads(body))
+                logger.info("%s: %s", method.routing_key, outcome)
+            finally:
+                request_id.current.reset(token)
             channel.basic_ack(delivery_tag=method.delivery_tag)
 
         return on_message

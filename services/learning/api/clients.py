@@ -1,6 +1,8 @@
 import requests
 from django.conf import settings
 
+from api import request_id
+
 
 class UpstreamError(Exception):
     pass
@@ -11,7 +13,7 @@ def _request(url, authorization, params=None):
         return requests.get(
             url,
             params=params,
-            headers={"Authorization": authorization},
+            headers={"Authorization": authorization, "X-Request-ID": request_id.current.get()},
             timeout=settings.UPSTREAM_TIMEOUT_SECONDS,
         )
     except requests.RequestException as exc:
@@ -49,7 +51,7 @@ def fetch_ai_explanation(question_id, authorization):
         response = requests.post(
             f"{settings.AI_URL}/explanations",
             json={"question_id": question_id},
-            headers={"Authorization": authorization},
+            headers={"Authorization": authorization, "X-Request-ID": request_id.current.get()},
             timeout=settings.UPSTREAM_TIMEOUT_SECONDS,
         )
     except requests.RequestException as exc:
