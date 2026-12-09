@@ -12,7 +12,7 @@ INSTALLED_APPS = [
     "api",
 ]
 
-MIDDLEWARE = []
+MIDDLEWARE = ["api.request_id.RequestIdMiddleware"]
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -44,3 +44,17 @@ JWT_SECRET = os.environ["JWT_SECRET"]
 RABBITMQ_URL = os.environ["RABBITMQ_URL"]
 EVENTS_EXCHANGE = "billing.events"
 IDENTITY_EXCHANGE = "identity.events"
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"request_id": {"()": "api.request_id.RequestIdFilter"}},
+    "formatters": {
+        "traced": {"format": "%(asctime)s %(levelname)s [%(request_id)s] %(name)s: %(message)s"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "filters": ["request_id"], "formatter": "traced"},
+    },
+    "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {"pika": {"level": "WARNING"}},
+}
